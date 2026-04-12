@@ -83,7 +83,9 @@
 | RTCP Extended Report (XR) | [RFC 3611](https://www.rfc-editor.org/rfc/rfc3611) | 推奨 |
 | RTCP Feedback (NACK, PLI, FIR) | [RFC 4585](https://www.rfc-editor.org/rfc/rfc4585) | 必須 |
 | RTP Retransmission | [RFC 4588](https://www.rfc-editor.org/rfc/rfc4588) | 推奨 |
-| Bandwidth Estimation (REMB) | [draft-alvestrand-rmcat-remb] | 任意 |
+| Transport-Wide Congestion Control | [draft-holmer-rmcat-transport-wide-cc-extensions-01](https://datatracker.ietf.org/doc/html/draft-holmer-rmcat-transport-wide-cc-extensions-01) | 推奨 |
+| Transport-Wide Congestion Control | [draft-holmer-rmcat-transport-wide-cc-extensions-01](https://datatracker.ietf.org/doc/html/draft-holmer-rmcat-transport-wide-cc-extensions-01) | 推奨 |
+| Bandwidth Estimation (REMB) | [draft-alvestrand-rmcat-remb] | 任意 (transport-cc 有効時は Chrome に無視される) |
 | RTP Header Extension | [RFC 8285](https://www.rfc-editor.org/rfc/rfc8285) | 必須 (RFC 5285 を廃止) |
 | Reduced-Size RTCP | [RFC 5506](https://www.rfc-editor.org/rfc/rfc5506) | 必須 |
 | WebRTC Audio Codec Requirements | [RFC 7874](https://www.rfc-editor.org/rfc/rfc7874) | 必須 |

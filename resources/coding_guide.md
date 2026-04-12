@@ -655,11 +655,25 @@ STUN / SCTP / DTLS / RTP 等のバイナリパーサーは、不正な入力で 
 - チャンク長がゼロまたは極端に大きい値
 - データが途中で切れた truncated パケット
 
-### Transport-CC のイベントループ遅延による帯域推定の誤動作
+### Transport-CC: mediaSsrc には相手の video sender SSRC を設定する
 
-Transport-CC フィードバックの到着タイムスタンプは、パケットが UDP ソケットから読まれた時刻を使用する必要がある。イベントループ処理のジッターが加わると、Chrome の GoogCC アルゴリズムが遅延増加を誤検出し、帯域推定値（BWE）が急激に低下する。
+RFC (draft-holmer-rmcat-transport-wide-cc-extensions-01) は `media SSRC` を 0 と規定するが、**Chrome の実装は mediaSsrc でフィードバックを送信ストリームに紐付ける**。mediaSsrc=0 だと Chrome はフィードバックを処理するが acknowledged bitrate=0 になり BWE が機能しない。
 
-対策: Transport-CC の実装が不安定な段階では、SDP answer で `transport-cc` を除外し REMB ベースの帯域推定にフォールバックすることを検討する。
+- `senderSsrc`: SDP answer で宣言した自分の SSRC を使う。未知の SSRC だと Chrome がフィードバックを無視する
+- `mediaSsrc`: 相手（Chrome）の video sender SSRC（受信 RTP の SSRC）を設定する
+- REMB の `senderSsrc` も compound RTCP の SR/RR と同じ SSRC に統一する
+
+### Transport-CC: RTCP パディングは P=1 + 末尾にパディング長バイト
+
+Transport-CC フィードバックパケットを 4 バイト境界にパディングする際、RTCP ヘッダの P ビットを 1 に設定し、パケット末尾にパディングバイト数（自身を含む）を書き込む。P=0 のままパディングバイトを含めると、Chrome がペイロード領域のサイズを誤算する可能性がある。Pion の実装もこの方式。
+
+### Transport-CC: 到着タイムスタンプはモノトニッククロックを使う
+
+到着タイムスタンプは CLOCK_MONOTONIC 相当のタイマーで記録する。壁時計（wall clock）は NTP 調整やクロックジャンプの影響を受け、GoogCC が遅延増加を誤検出する原因になる。タイムスタンプは UDP ソケットの read コールバック冒頭で、SRTP 復号等の処理前に記録すること。
+
+### Transport-CC が有効なら Chrome は REMB を無視する
+
+SDP で transport-cc がネゴシエーションされると、Chrome の GoogCC は REMB を完全に無視し、transport-cc フィードバックのみで帯域推定を行う。REMB で高帯域を報告しても効果がない。transport-cc フィードバックが正しく処理されない場合、BWE は初期値から指数的に減衰する（約 0.64 倍/2秒）。
 
 ### Compound RTCP の SSRC は全チャンクで一貫させる
 
@@ -688,7 +702,7 @@ Compound RTCP パケット内の SR (Sender Report) と SDES の SSRC が異な�
 | DTLS ハンドシェイク拒否 | `extended_master_secret` 拡張の欠落 | RFC 7627 |
 | Chrome が RTP を受信するが映像デコードしない | MID RTP ヘッダー拡張の欠落 | RFC 8843, RFC 8285 |
 | ICE が checking のまま失敗 | 片側のみ STUN 設定、相手側に srflx 候補なし | RFC 8445 §2.1 |
-| BWE が急激に低下（10Mbps → 84kbps） | Transport-CC 到着タイムスタンプのジッター | draft-holmer-rmcat-transport-wide-cc |
+| BWE が急激に低下（初期値から指数減衰） | Transport-CC の mediaSsrc=0 または senderSsrc が未知の SSRC | draft-holmer-rmcat-transport-wide-cc |
 | RTP エコーバックで映像が表示されない | 受信 SSRC と同じ SSRC で送信（ループ検出） | — |
 | SCTP パーサーが RangeError | チャンク長がデータ境界を超過（バウンドチェック不足） | RFC 9260 |
 
