@@ -7,6 +7,10 @@ description: >
   ICE / DTLS / SCTP / SRTP をプロトコル階層ごとに独立したライブラリとして実装する。
   各モジュールは純粋なステートマシンとして I/O を持たず、
   最上位の TransportController が実際の UDP 送受信を担当する。
+  デバッグ時にも使用すること：WebRTC の E2E テスト失敗・ブラウザ相互運用問題・
+  プロトコルエラーの調査では、まず resources/ 内の関連 RFC 仕様
+  (rfc_specs.md, coding_guide.md の Chrome 相互接続注意事項) を読み、
+  RFC 準拠の観点から原因を特定すること。
 ---
 
 # WebRTC Library Implementation Skill
