@@ -75,6 +75,9 @@
 | [RFC 6464](https://www.rfc-editor.org/rfc/rfc6464) | Audio Level in RTP Header Extension | §3 |
 | [RFC 5761](https://www.rfc-editor.org/rfc/rfc5761) | RTP/RTCP Multiplexing | §4 |
 | [RFC 7742](https://www.rfc-editor.org/rfc/rfc7742) | WebRTC Video Processing | §4 |
+| [RFC 6184](https://www.rfc-editor.org/rfc/rfc6184) | RTP Payload Format for H.264 | §5.4 (Single NAL), §5.7.1 (STAP-A), §5.8 (FU-A) |
+| [RFC 7741](https://www.rfc-editor.org/rfc/rfc7741) | RTP Payload Format for VP8 | §4 (Payload Descriptor), §4.5 (Reference Picture) |
+| [RFC 7587](https://www.rfc-editor.org/rfc/rfc7587) | RTP Payload Format for Opus | §4 (Frame Packing) |
 
 ---
 

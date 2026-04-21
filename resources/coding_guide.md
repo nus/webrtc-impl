@@ -544,16 +544,40 @@ Chrome for Testing を headless モードで使用する場合、`--disable-gpu`
 
 **対策**: video E2E テストでは `--disable-gpu` を使用しない。
 
-### BUNDLE demux には MID RTP ヘッダ拡張が必須 (RFC 8843)
+### BUNDLE demux: signaled SSRC か MID ヘッダ拡張のどちらかが必須 (RFC 8843)
 
-Chrome は BUNDLE で多重化された受信 RTP を `mid` ヘッダ拡張 (`urn:ietf:params:rtp-hdrext:sdes:mid`) でトラックに紐付ける。この拡張がないと `RTCPeerConnection.getStats()` の inbound-rtp で `packetsReceived > 0` でも `framesDecoded = 0` になる（RTP は届くがデコーダに渡らない）。
+Chrome は BUNDLE で多重化された受信 RTP を m-line に紐付けるため、以下のいずれかに依存する:
 
-送信側の実装要件:
-1. SDP の `a=extmap:N urn:ietf:params:rtp-hdrext:sdes:mid` から拡張 ID を取得
-2. 各 m-line の `a=mid` 値を対応する送信器に設定
-3. RTP パケットに one-byte ヘッダ拡張 (profile `0xBEDE`) として MID 値を含める
+1. **SDP の `a=ssrc:NNN cname:X`** — 事前に SSRC が宣言されていればそれで紐付ける
+2. **`mid` RTP ヘッダ拡張** (`urn:ietf:params:rtp-hdrext:sdes:mid`) — SDP に SSRC が無くても RTP パケット毎に MID で紐付ける
 
-SDP answer に `a=ssrc` があっても MID 拡張なしでは SSRC-track マッピングが確立されない。
+**どちらも欠けていると**、`RTCPeerConnection.getStats()` の inbound-rtp で `packetsReceived > 0` にすらならない（`transport.packetsReceived` のみ増える）。つまり Chrome は RTP を受信してもどの m-line に配るか決められず、transport 層で捨てる。症状: `inbound-rtp` エントリそのものが生成されない。
+
+最低限の実装: **offerer 側の SDP に `a=ssrc:NNN cname:X` と `a=ssrc:NNN msid:...` を必ず出す**。送信する側 (sendonly / sendrecv) のみ。answerer 側の `buildAnswerFromOffer` だけでなく offerer の `buildMediaSdp` でも忘れずに。MID 拡張を追加するのはより頑健 (SSRC 衝突時のフォールバックになる) だが、単一セッションでは SSRC 署名だけで十分動く。
+
+### Offerer が answer 受信時に sender の payload type を更新する
+
+SDP offer/answer では PT 番号を offerer が提案し answerer が `formats` の先頭で採用を示す。offerer は answer を `setRemoteDescription` した時に **自分の送信 RTP の PT を answer の PT に合わせる**必要がある。デフォルト PT のまま RTP を送ると、answerer 側で PT が登録 codec と一致せず:
+
+- `inbound-rtp.packetsReceived > 0`
+- しかし `framesReceived = 0`, `framesDecoded = 0`
+- codec 統計は生成されるが `framesAssembledFromMultiplePackets = 0`
+
+「SSRC demux は動くが frame assembly が進まない」という症状が出たら PT 不整合を疑う。
+
+実装上は answerer 側で PT を更新するロジック (`_assignMidToSenders` 等) を `createAnswer` だけでなく `setRemoteDescription(answer)` の両方から呼ぶ。MID 拡張が negotiate されない (midExtId == 0) 場合でも PT の更新は必要なので、MID が無いときに early-return しないこと。
+
+### H.264 受信は STAP-A 解凍を必ず実装すること (RFC 6184 §5.7.1)
+
+Chrome 等の WebRTC H.264 送信側は、SPS と PPS を **STAP-A (NAL type 24)** で 1 RTP パケットにまとめて送ることが多い:
+
+```
+[STAP-A NAL HDR (type=24)] [16-bit size][SPS] [16-bit size][PPS] [16-bit size][IDR先頭 or 他]...
+```
+
+受信側 depacketizer が STAP-A をスキップすると、SPS/PPS が抽出されず decoder の session/format description が構築できない。Single NAL (type 1-23) と FU-A (type 28) しか対応していない depacketizer は WebRTC 相互接続では動作不能。
+
+対策: NAL type 24 を受信したら先頭 1 バイトをスキップし、`[size:u16_be][NAL...]` の繰り返しを個別の NAL として NAL キューに積む。複数 NAL 入りパケットでも marker bit は最後の RTP パケット末尾にしか付かないため、marker を受け取るまで NAL を蓄積してから Annex B にフラット化する。
 
 ### Chrome の RTP padding パケットをメディアとして処理してはならない
 

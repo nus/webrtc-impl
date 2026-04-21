@@ -97,6 +97,25 @@
 
 ---
 
+## コーデック RTP ペイロード形式
+
+各コーデックを使用する場合に対応する RTP ペイロード形式。packetizer / depacketizer は対応する RFC の必須セクションを網羅すること (特に Single NAL / STAP / FU の 3 種はブラウザ送信で実際に使われるので受信側で全て実装する)。
+
+| 仕様 | RFC / 文書 | 必須度 |
+|------|-----------|--------|
+| H.264 RTP Payload Format | [RFC 6184](https://www.rfc-editor.org/rfc/rfc6184) | 必須 (H.264 を扱う場合) |
+| VP8 RTP Payload Format | [RFC 7741](https://www.rfc-editor.org/rfc/rfc7741) | 必須 (VP8 を扱う場合) |
+| Opus RTP Payload Format | [RFC 7587](https://www.rfc-editor.org/rfc/rfc7587) | 必須 (Opus を扱う場合) |
+
+**H.264 (RFC 6184) 実装上のポイント**:
+
+- `packetization-mode=1` で Single NAL (§5.4) / STAP-A (§5.7.1) / FU-A (§5.8) の 3 種を送受信できる必要がある
+- **STAP-A を受信で無視してはならない**: Chrome 等は SPS (NAL type 7) と PPS (NAL type 8) を STAP-A で 1 RTP にまとめて送る。depacketizer が Single NAL と FU-A しか対応していないと SPS/PPS が抽出されず decoder が初期化できない
+- RTP marker bit: NAL が複数 RTP に跨る場合、marker は最後の NAL の最後の RTP にのみ付く (フレーム末尾を示す)
+- profile-level-id: `42e01f` (Constrained Baseline 3.1) が Chrome/Firefox との互換性最大。offer / answer の fmtp 両方に記載する
+
+---
+
 ## SDP / シグナリングモジュール
 
 | 仕様 | RFC / 文書 | 必須度 |
